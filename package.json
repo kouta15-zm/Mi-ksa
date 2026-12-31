@@ -1,0 +1,15 @@
+{
+  "name": "hogar",
+  "private": true,
+  "type": "module",
+  "description": "PWA privada para dos: tareas, invitaciones y calendario Familia",
+  "scripts": {
+    "test": "node --test",
+    "test:reglas": "firebase emulators:exec --only firestore --project demo-hogar \"node --test tests/reglas.emulador.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "3.0.4",
+    "firebase": "10.12.2",
+    "firebase-tools": "13.35.1"
+  }
+}

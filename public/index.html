@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://accounts.google.com/gsi/client; style-src 'self' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://oauth2.googleapis.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#15181d">
+<meta name="color-scheme" content="dark light">
+<meta name="robots" content="noindex,nofollow">
+<title>Hogar</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="iconos/icono-192.png" type="image/png">
+<link rel="apple-touch-icon" href="iconos/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="css/estilos.css">
+<script src="js/tema.js"></script>
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+
+<!-- Cargando -->
+<section id="s-carga" class="pantalla-centro">
+  <div class="caja"><div class="logo" aria-hidden="true">⌂</div><h1>Hogar</h1><p id="cargaTexto">Cargando…</p></div>
+</section>
+
+<!-- Ingreso (sin registro público) -->
+<section id="s-login" class="pantalla-centro" hidden>
+  <form id="fLogin" class="caja" autocomplete="on">
+    <div class="logo" aria-hidden="true">⌂</div>
+    <h1>Hogar</h1>
+    <p>Ingresá con tu usuario</p>
+    <p id="lInv" class="aviso-inv" hidden>Tenés una invitación pendiente: ingresá o creá tu cuenta para unirte.</p>
+    <input id="lu" placeholder="Usuario" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+    <input id="lp" type="password" placeholder="Contraseña" autocomplete="current-password" required>
+    <button id="lb" class="prin grande">Entrar</button>
+    <div class="err" id="le" role="alert"></div>
+    <button type="button" class="link" id="irRegistro" hidden>Crear mi cuenta con la invitación</button>
+  </form>
+</section>
+
+<!-- Crear cuenta: solo llega aquí quien abrió un enlace ?inv=CODIGO -->
+<section id="s-registro" class="pantalla-centro" hidden>
+  <form id="fRegistro" class="caja" autocomplete="on">
+    <div class="logo" aria-hidden="true">⌂</div>
+    <h1>Te invitaron</h1>
+    <p>Creá tu usuario para unirte al hogar.</p>
+    <input id="rn" placeholder="Tu nombre (ej: Ana)" maxlength="40" required>
+    <input id="ru" placeholder="Usuario (sin espacios)" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="30" required>
+    <input id="rp" type="password" placeholder="Contraseña (mínimo 6)" autocomplete="new-password" minlength="6" required>
+    <input id="rp2" type="password" placeholder="Repetí la contraseña" autocomplete="new-password" minlength="6" required>
+    <button id="rb" class="prin grande">Crear cuenta y unirme</button>
+    <div class="err" id="re" role="alert"></div>
+    <button type="button" class="link" id="irLogin">Ya tengo usuario</button>
+  </form>
+</section>
+
+<!-- Cuenta sin hogar -->
+<section id="s-sinhogar" class="pantalla-centro" hidden>
+  <div class="caja">
+    <div class="logo" aria-hidden="true">⌂</div>
+    <h1>Sin hogar</h1>
+    <p id="shTexto">Esta cuenta no tiene acceso al hogar.</p>
+    <p class="etq">Tu código (UID)</p>
+    <code id="shUid" class="codigo"></code>
+    <button id="shCopiar" class="grande">Copiar UID</button>
+    <p id="shDuenio" class="nota" hidden>¿Sos el dueño? Pegá este UID en config.js y en firestore.rules (LEEME, paso 6).</p>
+    <form id="fUnirse">
+      <h2>Unirme a un hogar</h2>
+      <input id="shCodigo" placeholder="Pegá el código o el enlace de invitación" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+      <input id="shNombre" placeholder="Tu nombre" maxlength="40" required>
+      <button class="prin grande">Unirme</button>
+      <div class="err" id="shErr" role="alert"></div>
+    </form>
+    <button id="shSalir" class="link">Cerrar sesión</button>
+  </div>
+</section>
+
+<!-- Bloqueo biométrico: no se muestra ningún dato antes de desbloquear -->
+<section id="s-bloqueo" class="pantalla-centro" hidden>
+  <div class="caja">
+    <div class="logo" aria-hidden="true">🔒</div>
+    <h1>Hogar bloqueado</h1>
+    <p>Usá tu huella, rostro o el PIN del teléfono.</p>
+    <button id="bqBoton" class="prin grande">Desbloquear</button>
+    <div class="err" id="bqErr" role="alert"></div>
+    <button id="bqSalir" class="peligro grande" hidden>Cerrar sesión e ingresar con contraseña</button>
+  </div>
+</section>
+
+<!-- App -->
+<section id="s-app" hidden>
+  <header class="cab">
+    <h1 id="titulo">Hoy</h1>
+    <button id="tema" class="redondo" aria-label="Cambiar tema">☀️</button>
+    <button id="ajustes" class="redondo" aria-label="Ajustes">⚙️</button>
+  </header>
+  <main id="contenido"></main>
+</section>
+
+<button id="fab" class="fab" aria-label="Dictar o escribir una tarea o evento" hidden>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8.5 21h7"/></svg>
+</button>
+
+<nav id="nav" hidden>
+  <button data-vista="hoy" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/><path d="M10 20v-5h4v5"/></svg><span>Hoy</span></button>
+  <button data-vista="tareas"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 3 3 5-6"/></svg><span>Tareas</span></button>
+  <button data-vista="calendario"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Calendario</span></button>
+  <button data-vista="invitaciones"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="m3.5 7 8.5 6 8.5-6"/></svg><span>Invitaciones</span><b id="badgeInv" class="badge" hidden></b></button>
+</nav>
+
+<div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
+<div id="versionNueva" class="version-nueva" hidden></div>
+<dialog id="hoja" class="hoja"></dialog>
+<dialog id="confirmar" class="confirmar"></dialog>
+</body>
+</html>

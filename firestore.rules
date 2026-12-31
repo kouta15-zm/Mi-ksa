@@ -1,0 +1,156 @@
+rules_version = '2';
+
+// Reglas de Firestore del proyecto Firebase PROPIO del hogar.
+// Antes de publicar: reemplazá PEGAR_UID_DEL_DUENIO por el UID de Dany (el mismo de config.js).
+//
+// Modelo:
+//   hogar/config                    -> dueño, miembro (máximo uno), código vigente, nombres
+//   hogar/config/codigos/{codigo}   -> códigos para unirse (id = código aleatorio largo, 48 h, un uso)
+//   hogar/datos/{coleccion}/{id}    -> tareas, invitaciones (y las fases siguientes)
+// Cualquier cuenta que no sea el dueño o el miembro actual recibe "permiso denegado".
+// No hay ninguna regla general abierta: lo que no se permite aquí, se niega.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function duenio() { return 'PEGAR_UID_DEL_DUENIO'; }
+    function conectado() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function rutaConfig() { return /databases/$(database)/documents/hogar/config; }
+    function rutaCodigo(c) { return /databases/$(database)/documents/hogar/config/codigos/$(c); }
+    function esDuenio() { return conectado() && uid() == duenio(); }
+    function esMiembro() {
+      return conectado() && exists(rutaConfig()) && get(rutaConfig()).data.miembro == uid();
+    }
+    function enHogar() { return esDuenio() || esMiembro(); }
+    function cambia(campos) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campos); }
+    function nombreValido(n) { return n is string && n.size() >= 1 && n.size() <= 40; }
+    // Solo cambia la entrada de "nombres" de las cuentas indicadas
+    function nombresSolo(cuentas) {
+      return request.resource.data.nombres is map
+        && request.resource.data.nombres.diff(resource.data.nombres).affectedKeys().hasOnly(cuentas);
+    }
+    function firmaModificacion() { return request.resource.data.modificadoPor == uid() && request.resource.data.modificado == request.time; }
+
+    // ---------- Configuración del hogar ----------
+    match /hogar/config {
+      // Dueño: genera o anula el código (solo con el lugar libre), quita al miembro, cambia su nombre.
+      // Nunca puede poner a otra cuenta como miembro: eso solo pasa con un código.
+      function duenioActualiza() {
+        return esDuenio()
+          && cambia(['miembro', 'codigo', 'codigoExpira', 'nombres', 'modificado', 'modificadoPor'])
+          && request.resource.data.duenio == resource.data.duenio
+          && (request.resource.data.miembro == null || request.resource.data.miembro == resource.data.miembro)
+          && (request.resource.data.codigo == null || (
+                request.resource.data.codigo is string
+                && request.resource.data.miembro == null
+                && existsAfter(rutaCodigo(request.resource.data.codigo))
+                && getAfter(rutaCodigo(request.resource.data.codigo)).data.estado == 'vigente'))
+          && nombresSolo([duenio(), resource.data.miembro])
+          && firmaModificacion();
+      }
+
+      // Invitado: se agrega a sí mismo, solo si el lugar está libre, con el código vigente
+      // (sin vencer, sin usar, sin anular) y marcándolo como usado en la misma operación.
+      function unirse() {
+        return conectado()
+          && uid() != duenio()
+          && resource.data.miembro == null
+          && resource.data.codigo is string
+          && cambia(['miembro', 'codigo', 'codigoExpira', 'nombres', 'modificado', 'modificadoPor'])
+          && request.resource.data.miembro == uid()
+          && request.resource.data.codigo == null
+          && request.resource.data.codigoExpira == null
+          && nombresSolo([uid()])
+          && nombreValido(request.resource.data.nombres[uid()])
+          && codigoVigente(resource.data.codigo)
+          && getAfter(rutaCodigo(resource.data.codigo)).data.usadoPor == uid()
+          && firmaModificacion();
+      }
+
+      // Miembro: cambia su nombre o sale del hogar.
+      function miembroActualiza() {
+        return esMiembro()
+          && cambia(['miembro', 'nombres', 'modificado', 'modificadoPor'])
+          && (request.resource.data.miembro == resource.data.miembro || request.resource.data.miembro == null)
+          && nombresSolo([uid()])
+          && firmaModificacion();
+      }
+
+      function codigoVigente(c) {
+        return exists(rutaCodigo(c))
+          && get(rutaCodigo(c)).data.estado == 'vigente'
+          && get(rutaCodigo(c)).data.expira > request.time;
+      }
+
+      allow get: if enHogar();
+      allow list: if false;
+
+      // El dueño crea el hogar una vez, sin miembro ni código.
+      allow create: if esDuenio()
+        && request.resource.data.keys().hasOnly(['duenio', 'miembro', 'codigo', 'codigoExpira', 'nombres', 'creado', 'modificado', 'modificadoPor'])
+        && request.resource.data.duenio == duenio()
+        && request.resource.data.miembro == null
+        && request.resource.data.codigo == null
+        && request.resource.data.nombres is map
+        && request.resource.data.nombres.keys().hasOnly([uid()])
+        && request.resource.data.creado == request.time
+        && firmaModificacion();
+
+      allow update: if duenioActualiza() || unirse() || miembroActualiza();
+      allow delete: if false;
+
+      // ---------- Códigos para unirse ----------
+      // Ni listables ni legibles por terceros: solo el dueño los ve. El invitado no los lee,
+      // solo puede marcar como usado el código vigente al unirse (y debe conocer su id exacto).
+      match /codigos/{codigo} {
+        function anular() {
+          return esDuenio()
+            && resource.data.estado == 'vigente'
+            && request.resource.data.estado == 'anulado'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado']);
+        }
+        function usar() {
+          return conectado()
+            && uid() != duenio()
+            && codigo == get(rutaConfig()).data.codigo
+            && resource.data.estado == 'vigente'
+            && resource.data.expira > request.time
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'usadoPor', 'usadoEn'])
+            && request.resource.data.estado == 'usado'
+            && request.resource.data.usadoPor == uid()
+            && request.resource.data.usadoEn == request.time
+            && getAfter(rutaConfig()).data.miembro == uid();
+        }
+
+        allow get, list: if esDuenio();
+
+        allow create: if esDuenio()
+          && codigo.size() >= 32
+          && get(rutaConfig()).data.miembro == null
+          && getAfter(rutaConfig()).data.codigo == codigo
+          && request.resource.data.keys().hasOnly(['estado', 'creado', 'expira'])
+          && request.resource.data.estado == 'vigente'
+          && request.resource.data.creado == request.time
+          && request.resource.data.expira is timestamp
+          && request.resource.data.expira > request.time
+          && request.resource.data.expira <= request.time + duration.value(48 * 60 + 5, 'm');
+
+        allow update: if anular() || usar();
+        allow delete: if esDuenio();
+      }
+    }
+
+    // ---------- Datos del hogar (tareas, invitaciones y fases siguientes) ----------
+    match /hogar/datos/{coleccion}/{id} {
+      allow read: if enHogar();
+      allow create: if enHogar()
+        && request.resource.data.creadoPor == uid()
+        && request.resource.data.modificadoPor == uid();
+      allow update: if enHogar()
+        && request.resource.data.creadoPor == resource.data.creadoPor
+        && request.resource.data.modificadoPor == uid();
+      allow delete: if enHogar();
+    }
+  }
+}
