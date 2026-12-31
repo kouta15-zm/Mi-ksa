@@ -1,10 +1,11 @@
 rules_version = '2';
 
 // Reglas de Firestore del proyecto Firebase PROPIO del hogar.
-// Antes de publicar: reemplazá PEGAR_UID_DEL_DUENIO por el UID de Dany (el mismo de config.js).
+// Antes de publicar: reemplazá PEGAR_UID_DEL_DUENIO por el UID del dueño (el mismo de config.js).
 //
 // Modelo:
-//   hogar/config                    -> dueño, miembro (máximo uno), código vigente, nombres
+//   hogar/config                    -> dueño, miembro (máximo uno), código vigente, nombres,
+//                                      calendarId (calendario Google elegido; solo el dueño lo escribe)
 //   hogar/config/codigos/{codigo}   -> códigos para unirse (id = código aleatorio largo, 48 h, un uso)
 //   hogar/datos/{coleccion}/{id}    -> tareas, invitaciones (y las fases siguientes)
 // Cualquier cuenta que no sea el dueño o el miembro actual recibe "permiso denegado".
@@ -30,16 +31,23 @@ service cloud.firestore {
       return request.resource.data.nombres is map
         && request.resource.data.nombres.diff(resource.data.nombres).affectedKeys().hasOnly(cuentas);
     }
+    // calendarId: opcional; null (sin elegir) o texto de 1 a 300 caracteres sin espacios.
+    function calendarioValido(d) {
+      return !('calendarId' in d) || d.calendarId == null
+        || (d.calendarId is string && d.calendarId.size() >= 1 && d.calendarId.size() <= 300 && !d.calendarId.matches('.*\\s.*'));
+    }
     function firmaModificacion() { return request.resource.data.modificadoPor == uid() && request.resource.data.modificado == request.time; }
 
     // ---------- Configuración del hogar ----------
     match /hogar/config {
-      // Dueño: genera o anula el código (solo con el lugar libre), quita al miembro, cambia su nombre.
+      // Dueño: genera o anula el código (solo con el lugar libre), quita al miembro, cambia su nombre,
+      // elige el calendario (calendarId). El miembro y el invitado no pueden tocar calendarId.
       // Nunca puede poner a otra cuenta como miembro: eso solo pasa con un código.
       function duenioActualiza() {
         return esDuenio()
-          && cambia(['miembro', 'codigo', 'codigoExpira', 'nombres', 'modificado', 'modificadoPor'])
+          && cambia(['miembro', 'codigo', 'codigoExpira', 'nombres', 'calendarId', 'modificado', 'modificadoPor'])
           && request.resource.data.duenio == resource.data.duenio
+          && calendarioValido(request.resource.data)
           && (request.resource.data.miembro == null || request.resource.data.miembro == resource.data.miembro)
           && (request.resource.data.codigo == null || (
                 request.resource.data.codigo is string
@@ -88,7 +96,8 @@ service cloud.firestore {
 
       // El dueño crea el hogar una vez, sin miembro ni código.
       allow create: if esDuenio()
-        && request.resource.data.keys().hasOnly(['duenio', 'miembro', 'codigo', 'codigoExpira', 'nombres', 'creado', 'modificado', 'modificadoPor'])
+        && request.resource.data.keys().hasOnly(['duenio', 'miembro', 'codigo', 'codigoExpira', 'nombres', 'calendarId', 'creado', 'modificado', 'modificadoPor'])
+        && calendarioValido(request.resource.data)
         && request.resource.data.duenio == duenio()
         && request.resource.data.miembro == null
         && request.resource.data.codigo == null

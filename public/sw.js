@@ -1,7 +1,10 @@
 // Service worker de Hogar: guarda SOLO los archivos propios de la app.
 // Nunca guarda respuestas de Firebase, Firestore, Google (googleapis, gsi, accounts) ni tokens:
 // cualquier petición que no sea un archivo de esta lista pasa directo a la red sin tocarla.
-const VERSION = "hogar-1.0.0";
+// Alcance: solo su carpeta (en GitHub Pages, /Mi-ksa/public/). El origen kouta15-zm.github.io lo
+// comparte otra app: este SW no toca rutas fuera de su carpeta ni cachés que no empiecen con "hogar:".
+// Al publicar cambios subí la versión (igual a VERSION de js/config.js) para que aparezca "Hay una versión nueva".
+const VERSION = "hogar:sw-1.1.0";
 const ARCHIVOS = [
   "./",
   "./index.html",
@@ -10,6 +13,7 @@ const ARCHIVOS = [
   "./js/app.js",
   "./js/bloqueo.js",
   "./js/calendario.js",
+  "./js/calendario-logica.js",
   "./js/config.js",
   "./js/fechas.js",
   "./js/firebase.js",
@@ -35,7 +39,7 @@ self.addEventListener("install", e => {
 });
 
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("hogar-") && k !== VERSION).map(k => caches.delete(k))))
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => (k.startsWith("hogar:sw-") || /^hogar-\d/.test(k)) && k !== VERSION).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
@@ -46,12 +50,13 @@ self.addEventListener("fetch", e => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // Firebase, Google, fuentes: directo a la red
-  if (req.mode === "navigate" && url.pathname.startsWith(new URL(BASE).pathname)) {
+  if (!url.pathname.startsWith(new URL(BASE).pathname)) return; // fuera de la carpeta de Hogar: no se toca
+  if (req.mode === "navigate") {
     // Abrir la app (también con ?inv=...): primero red, si no hay, la copia guardada.
-    e.respondWith(fetch(req).catch(() => caches.match("./index.html", { ignoreSearch: true })));
+    e.respondWith(fetch(req).catch(() => caches.open(VERSION).then(c => c.match(new URL("./index.html", BASE).href, { ignoreSearch: true }))));
     return;
   }
   const limpia = url.origin + url.pathname;
   if (!PROPIOS.has(limpia)) return;
-  e.respondWith(caches.match(limpia).then(r => r || fetch(req)));
+  e.respondWith(caches.open(VERSION).then(c => c.match(limpia)).then(r => r || fetch(req))); // solo la caché propia
 });

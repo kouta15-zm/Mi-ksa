@@ -1,0 +1,25 @@
+# Pruebas rápidas en cada cambio. La publicación la hace GitHub Pages sola
+# (Settings → Pages → rama main, carpeta raíz); este workflow no publica nada.
+name: Pruebas
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Sintaxis
+        run: for f in public/js/*.js public/sw.js tests/*.mjs parser.test.mjs; do node --check "$f"; done
+      - name: Pruebas (frases, tareas, bloqueo, calendario, publicación y datos personales)
+        run: node --test

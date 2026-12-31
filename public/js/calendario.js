@@ -2,21 +2,34 @@
 // El token vive SOLO en memoria: nunca en localStorage, IndexedDB, cookies ni el service worker.
 // Vence en ~1 hora; entonces se muestra "Reconectar con Google" y las operaciones que no
 // alcanzaron a guardarse quedan en una cola en memoria y se reintentan al reconectar.
-import { GOOGLE_CLIENT_ID, CALENDAR_ID, GOOGLE_SCOPE, COLOR_CONGRE, ZONA } from "./config.js";
+// El ID del calendario no está en el código: lo elige el dueño en Ajustes (hogar/config.calendarId)
+// y la app lo entrega con usarCalendario().
+import { GOOGLE_CLIENT_ID, COLOR_CONGRE, ZONA } from "./config.js";
 import { sumarDias, sumarMinutos, desfaseZona, hoyISO, diferenciaDias } from "./fechas.js";
+import { SCOPE_EVENTOS, SCOPE_LISTA, permisosPedidos, calendarIdValido, opcionesCalendarios } from "./calendario-logica.js";
 
 export const calendarioConfigurado = !GOOGLE_CLIENT_ID.startsWith("PEGAR");
 const API = "https://www.googleapis.com/calendar/v3";
 const MARCA = "— Hogar · Responsable: ";
 
-let token = null, expira = 0, cliente = null, cargaGis = null, temporizador = null, huboConexion = false;
+let token = null, expira = 0, cliente = null, cargaGis = null, temporizador = null, huboConexion = false, listaPermitida = false;
+let calendarId = "";
 const cola = []; // [{descripcion, fn}]
 const oyentes = new Set();
 
 const vigente = () => !!token && Date.now() < expira - 60e3;
-export const estado = () => ({ configurado: calendarioConfigurado, conectado: vigente(), huboConexion, pendientes: cola.map(p => p.descripcion) });
+export const estado = () => ({ configurado: calendarioConfigurado, calendario: !!calendarId, conectado: vigente(), huboConexion, listaPermitida: vigente() && listaPermitida, pendientes: cola.map(p => p.descripcion) });
 export function alCambiarEstado(fn) { oyentes.add(fn); return () => oyentes.delete(fn); }
 const emitir = () => { const e = estado(); oyentes.forEach(f => { try { f(e); } catch { /* vista ya cerrada */ } }); };
+
+/** Calendario elegido por el dueño (hogar/config.calendarId). Devuelve true si cambió. */
+export function usarCalendario(id) {
+  const nuevo = calendarIdValido(id) ? id : "";
+  if (nuevo === calendarId) return false;
+  calendarId = nuevo;
+  emitir();
+  return true;
+}
 
 function cargarGis() {
   if (globalThis.google?.accounts?.oauth2) return Promise.resolve();
@@ -33,18 +46,22 @@ function cargarGis() {
 export async function preparar() {
   if (!calendarioConfigurado) return;
   await cargarGis();
-  if (!cliente) cliente = google.accounts.oauth2.initTokenClient({ client_id: GOOGLE_CLIENT_ID, scope: GOOGLE_SCOPE, callback: () => {} });
+  if (!cliente) cliente = google.accounts.oauth2.initTokenClient({ client_id: GOOGLE_CLIENT_ID, scope: SCOPE_EVENTOS, callback: () => {} });
 }
 
-/** Debe llamarse directo desde un toque del usuario. */
-export function conectar() {
+/**
+ * Debe llamarse directo desde un toque del usuario. Con {lista:true} (dueño) también pide
+ * leer la lista de calendarios, para elegir el calendario Familia en Ajustes.
+ */
+export function conectar({ lista = false } = {}) {
   return new Promise(async (res, rej) => {
     try {
-      if (!calendarioConfigurado) throw new Error("Falta configurar el ID de cliente de Google (LEEME, paso 11).");
+      if (!calendarioConfigurado) throw new Error("Falta configurar el ID de cliente de Google (LEEME, paso 10).");
       if (!cliente) await preparar();
       cliente.callback = async resp => {
         if (resp.error) { rej(new Error(resp.error === "access_denied" ? "No diste permiso al calendario." : "Google no dio acceso.")); return; }
-        if (!google.accounts.oauth2.hasGrantedAllScopes(resp, GOOGLE_SCOPE)) { rej(new Error("Falta marcar el permiso de calendario.")); return; }
+        if (!google.accounts.oauth2.hasGrantedAllScopes(resp, SCOPE_EVENTOS)) { rej(new Error("Falta marcar el permiso de calendario.")); return; }
+        listaPermitida = google.accounts.oauth2.hasGrantedAllScopes(resp, SCOPE_LISTA);
         token = resp.access_token;
         expira = Date.now() + (Number(resp.expires_in) || 3599) * 1000;
         huboConexion = true;
@@ -56,7 +73,7 @@ export function conectar() {
       };
       cliente.error_callback = err => rej(new Error(err?.type === "popup_closed" ? "Se cerró la ventana de Google." :
         err?.type === "popup_failed_to_open" ? "El navegador bloqueó la ventana de Google. Tocá el botón de nuevo." : "No se pudo conectar con Google."));
-      cliente.requestAccessToken({ prompt: "" });
+      cliente.requestAccessToken({ prompt: "", scope: permisosPedidos({ lista }).join(" ") });
     } catch (e) { rej(e); }
   });
 }
@@ -67,7 +84,7 @@ export function desconectar() {
   if (t && globalThis.google?.accounts?.oauth2) google.accounts.oauth2.revoke(t, () => {});
 }
 /** Al cerrar sesión: borra token y cola de la memoria. */
-export function olvidar() { token = null; expira = 0; cola.length = 0; huboConexion = false; clearTimeout(temporizador); emitir(); }
+export function olvidar() { token = null; expira = 0; cola.length = 0; huboConexion = false; listaPermitida = false; calendarId = ""; clearTimeout(temporizador); emitir(); }
 
 async function procesarCola() {
   while (cola.length && vigente()) {
@@ -88,8 +105,9 @@ async function api(metodo, ruta, cuerpo, params) {
       body: cuerpo ? JSON.stringify(cuerpo) : undefined, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
   } catch { const e = new Error("Sin conexión con Google Calendar."); e.code = "red"; throw e; }
   if (r.status === 401) { token = null; emitir(); const e = new Error("La conexión con Google venció."); e.code = "reconectar"; throw e; }
-  if (r.status === 403) { const e = new Error("Tu cuenta de Google no tiene permiso para editar el calendario Familia."); e.code = "permiso"; throw e; }
+  if (r.status === 403) { const e = new Error(ruta.startsWith("/users/me/calendarList") ? "Falta el permiso para ver tu lista de calendarios: tocá Conectar con Google y marcalo." : "Tu cuenta de Google no tiene permiso para editar el calendario Familia."); e.code = "permiso"; throw e; }
   if (metodo === "DELETE" && (r.status === 404 || r.status === 410)) return null;
+  if (r.status === 404 && !/\/events\/[^/]+$/.test(ruta) && !ruta.startsWith("/users/")) { const e = new Error("No se encontró el calendario elegido (o tu cuenta no lo ve). El dueño puede elegirlo de nuevo en Ajustes."); e.code = "sin-calendario"; throw e; }
   if (!r.ok) { const e = new Error(`Google Calendar respondió ${r.status}.`); e.code = "api"; throw e; }
   return r.status === 204 ? null : r.json();
 }
@@ -100,6 +118,7 @@ async function api(metodo, ruta, cuerpo, params) {
  */
 function escribir(descripcion, fn) {
   return new Promise((res, rej) => {
+    if (!calendarId) { const e = new Error("Falta elegir el calendario Familia en Ajustes."); e.code = "sin-calendario"; rej(e); return; }
     const op = { descripcion, fn, ok: () => res({ pendiente: false, guardadoTarde: true }), fallo: rej };
     if (!vigente()) { cola.push(op); emitir(); res({ pendiente: true }); return; }
     fn().then(v => res({ pendiente: false, evento: v })).catch(e => {
@@ -157,7 +176,23 @@ function aGoogle(d, { nuevo }) {
 }
 
 // ---------- Operaciones ----------
-const ruta = id => `/calendars/${encodeURIComponent(CALENDAR_ID)}/events${id ? "/" + encodeURIComponent(id) : ""}`;
+function ruta(id) {
+  if (!calendarId) { const e = new Error("Falta elegir el calendario Familia en Ajustes."); e.code = "sin-calendario"; throw e; }
+  return `/calendars/${encodeURIComponent(calendarId)}/events${id ? "/" + encodeURIComponent(id) : ""}`;
+}
+
+/** Calendarios donde la cuenta conectada puede escribir (para que el dueño elija uno en Ajustes). */
+export async function listarCalendarios() {
+  const params = { minAccessRole: "writer", showDeleted: "false", maxResults: "250" };
+  const items = [];
+  for (let i = 0; i < 4; i++) {
+    const r = await api("GET", "/users/me/calendarList", null, params);
+    items.push(...(r.items || []));
+    if (!r.nextPageToken) break;
+    params.pageToken = r.nextPageToken;
+  }
+  return opcionesCalendarios(items);
+}
 
 /** Próximos `dias` días desde hoy (incluye lo que ya pasó hoy). */
 export async function listarEventos(dias = 30) {

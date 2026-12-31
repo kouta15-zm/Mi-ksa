@@ -8,7 +8,9 @@ import { firebaseConfig } from "./config.js";
 
 export const firebaseConfigurado = !Object.values(firebaseConfig).some(v => String(v).includes("PEGAR_AQUI"));
 
-export const app = initializeApp(firebaseConfigurado ? firebaseConfig : { ...firebaseConfig, apiKey: "sin-configurar", projectId: "sin-configurar" });
+// App con nombre propio ("hogar"): la sesión queda en IndexedDB con la clave firebase:authUser:<apiKey>:hogar,
+// separada de cualquier otra app del mismo origen (kouta15-zm.github.io).
+export const app = initializeApp(firebaseConfigurado ? firebaseConfig : { ...firebaseConfig, apiKey: "sin-configurar", projectId: "sin-configurar" }, "hogar");
 export const auth = initializeAuth(app, { persistence: indexedDBLocalPersistence });
 export const db = initializeFirestore(app, { localCache: memoryLocalCache() });
 

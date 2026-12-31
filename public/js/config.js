@@ -14,10 +14,10 @@ export const firebaseConfig = {
   appId: "PEGAR_AQUI"
 };
 
-// Ingreso con usuario: "dany" -> dany@hogar.app (no es un correo real, solo el formato de Firebase).
+// Ingreso con usuario: "leo" -> leo@hogar.app (no es un correo real, solo el formato de Firebase).
 export const DOMINIO_USUARIO = "@hogar.app";
 
-// UID del dueño del hogar (Dany). Se obtiene después de crear su cuenta: la app lo muestra
+// UID del dueño del hogar. Se obtiene después de crear su cuenta: la app lo muestra
 // en la pantalla "Sin hogar" con botón Copiar. Debe ser IGUAL al de duenio() en firestore.rules.
 // El otro integrante NO va aquí: crea su cuenta y entra con un código de invitación (Ajustes).
 export const DUENIO_UID = "PEGAR_UID_DEL_DUENIO";
@@ -25,11 +25,11 @@ export const DUENIO_UID = "PEGAR_UID_DEL_DUENIO";
 // Validez de un código para unirse al hogar (debe coincidir con firestore.rules).
 export const HORAS_CODIGO = 48;
 
-// Google Calendar (calendario Familia). CLIENT_ID se crea en console.cloud.google.com
-// (ver LEEME.md, paso 11). Mientras diga PEGAR_AQUI, la app muestra "Calendario sin configurar".
+// Google Calendar. CLIENT_ID se crea en console.cloud.google.com (LEEME.md, paso 10); es público
+// por diseño. Mientras diga PEGAR_AQUI, la app muestra "Calendario sin configurar".
+// El ID del calendario Familia NO va aquí (el repo es público): el dueño lo elige en
+// Ajustes → Google Calendar y se guarda en Firestore (hogar/config.calendarId).
 export const GOOGLE_CLIENT_ID = "PEGAR_AQUI_TU_CLIENT_ID.apps.googleusercontent.com";
-export const CALENDAR_ID = ""; // se configura en Ajustes (no se publica en el repo)
-export const GOOGLE_SCOPE = "https://www.googleapis.com/auth/calendar.events";
 
 // Color propio para eventos de congregación (colorId de Google Calendar; "10" = verde albahaca).
 export const COLOR_CONGRE = "10";
@@ -38,4 +38,5 @@ export const COLOR_CONGRE = "10";
 export const MINUTOS_BLOQUEO = 2;
 
 export const ZONA = "America/Santiago";
-export const VERSION = "1.0.0";
+// Al publicar cambios subí VERSION aquí y en sw.js (deben coincidir; lo revisa node --test).
+export const VERSION = "1.1.0";

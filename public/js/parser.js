@@ -1,7 +1,7 @@
 // Entiende frases en español de Chile y devuelve un borrador de tarea o evento.
 // Puro: sin DOM ni red, así se prueba en Node (parser.test.mjs).
 //
-// parsear("el viernes a las 8 cena con mis papás", { ahora: {y,m,d,hh,mm}, yo: "Dany", otro: "Ana" })
+// parsear("el viernes a las 8 cena con mis papás", { ahora: {y,m,d,hh,mm}, yo: "Leo", otro: "Ana" })
 //  -> { tipo: "evento", titulo: "Cena con mis papás", fecha: "2027-01-08", hora: "20:00",
 //       responsable: "ambos", congregacion: false, repeticion: "no", rota: false, avisos: [] }
 // responsable es relativo a quien habla: "yo" | "otro" | "ambos".

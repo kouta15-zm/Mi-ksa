@@ -23,7 +23,7 @@ const cfg = d => doc(d, "hogar", "config");
 const cod = (d, c) => doc(d, "hogar", "config", "codigos", c);
 
 async function crearHogar() {
-  await assertSucceeds(setDoc(cfg(db(DUENO)), { duenio: DUENO, miembro: null, codigo: null, codigoExpira: null, nombres: { [DUENO]: "Dany" }, creado: serverTimestamp(), ...firma(DUENO) }));
+  await assertSucceeds(setDoc(cfg(db(DUENO)), { duenio: DUENO, miembro: null, codigo: null, codigoExpira: null, nombres: { [DUENO]: "Leo" }, creado: serverTimestamp(), ...firma(DUENO) }));
 }
 async function generar(c = CODIGO, horas = 47.9) {
   const d = db(DUENO);
@@ -150,4 +150,59 @@ test("dueño quita al miembro: pierde acceso al instante; miembro puede salir", 
 test("nadie borra la configuración", async () => {
   await crearHogar();
   await assertFails(deleteDoc(cfg(db(DUENO))));
+});
+
+// ---------- calendarId (calendario Google elegido en Ajustes) ----------
+const CAL = "calendario-de-prueba@group.calendar.google.com", CAL2 = "otro-calendario-de-prueba@group.calendar.google.com";
+
+test("calendarId: solo el dueño lo elige, cambia o quita; los integrantes lo leen", async () => {
+  await crearHogar();
+  await assertSucceeds(updateDoc(cfg(db(DUENO)), { calendarId: CAL, ...firma(DUENO) }));
+  await generar(); await assertSucceeds(unirse(ANA));
+  const leido = await assertSucceeds(getDoc(cfg(db(ANA))));
+  if (leido.data().calendarId !== CAL) throw new Error("el miembro debería leer calendarId");
+  await assertFails(getDoc(cfg(db(TERCERO))));
+  await assertFails(getDoc(cfg(db(null))));
+  // miembro no lo cambia ni lo borra, ni junto con su nombre
+  await assertFails(updateDoc(cfg(db(ANA)), { calendarId: CAL2, ...firma(ANA) }));
+  await assertFails(updateDoc(cfg(db(ANA)), { calendarId: null, ...firma(ANA) }));
+  await assertFails(updateDoc(cfg(db(ANA)), { calendarId: CAL2, [`nombres.${ANA}`]: "Anita", ...firma(ANA) }));
+  // tercero tampoco
+  await assertFails(updateDoc(cfg(db(TERCERO)), { calendarId: CAL2, ...firma(TERCERO) }));
+  // dueño cambia y quita (con miembro adentro)
+  await assertSucceeds(updateDoc(cfg(db(DUENO)), { calendarId: CAL2, ...firma(DUENO) }));
+  await assertSucceeds(updateDoc(cfg(db(DUENO)), { calendarId: null, ...firma(DUENO) }));
+  // el miembro sigue pudiendo cambiar su nombre y salir
+  await assertSucceeds(updateDoc(cfg(db(ANA)), { [`nombres.${ANA}`]: "Anita", ...firma(ANA) }));
+  await assertSucceeds(updateDoc(cfg(db(ANA)), { miembro: null, ...firma(ANA) }));
+});
+
+test("calendarId: valores inválidos se rechazan y no se cuela con otros cambios", async () => {
+  await crearHogar();
+  await assertFails(updateDoc(cfg(db(DUENO)), { calendarId: "", ...firma(DUENO) }));
+  await assertFails(updateDoc(cfg(db(DUENO)), { calendarId: "con espacio", ...firma(DUENO) }));
+  await assertFails(updateDoc(cfg(db(DUENO)), { calendarId: "x".repeat(301), ...firma(DUENO) }));
+  await assertFails(updateDoc(cfg(db(DUENO)), { calendarId: 123, ...firma(DUENO) }));
+  await assertFails(updateDoc(cfg(db(DUENO)), { calendarId: CAL })); // sin firma
+  await assertFails(updateDoc(cfg(db(DUENO)), { calendarId: CAL, miembro: TERCERO, ...firma(DUENO) })); // no puede meter a nadie
+  await assertSucceeds(updateDoc(cfg(db(DUENO)), { calendarId: "x".repeat(300), ...firma(DUENO) }));
+});
+
+test("calendarId: el invitado no lo puede poner al unirse; con calendario elegido, unirse y códigos siguen funcionando", async () => {
+  await crearHogar();
+  await assertSucceeds(updateDoc(cfg(db(DUENO)), { calendarId: CAL, ...firma(DUENO) }));
+  await generar();
+  const d = db(ANA); const b = writeBatch(d);
+  b.update(cfg(d), { miembro: ANA, codigo: null, codigoExpira: null, calendarId: CAL2, [`nombres.${ANA}`]: "Ana", ...firma(ANA) });
+  b.update(cod(d, CODIGO), { estado: "usado", usadoPor: ANA, usadoEn: serverTimestamp() });
+  await assertFails(b.commit());
+  await assertSucceeds(unirse(ANA));
+  const x = await getDoc(cfg(db(DUENO)));
+  if (x.data().calendarId !== CAL) throw new Error("calendarId debería seguir igual");
+});
+
+test("calendarId al crear el hogar: opcional y validado", async () => {
+  const base = { duenio: DUENO, miembro: null, codigo: null, codigoExpira: null, nombres: { [DUENO]: "Leo" }, creado: serverTimestamp(), ...firma(DUENO) };
+  await assertFails(setDoc(cfg(db(DUENO)), { ...base, calendarId: "con espacio" }));
+  await assertSucceeds(setDoc(cfg(db(DUENO)), { ...base, calendarId: null }));
 });

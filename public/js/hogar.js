@@ -3,6 +3,7 @@
 import { db, auth, doc, getDoc, setDoc, onSnapshot, serverTimestamp, writeBatch, Timestamp } from "./firebase.js";
 import { DUENIO_UID, HORAS_CODIGO } from "./config.js";
 import { b64url, aleatorio } from "./webauthn.js";
+import { calendarIdValido } from "./calendario-logica.js";
 
 export const refConfig = () => doc(db, "hogar", "config");
 const refCodigo = c => doc(db, "hogar", "config", "codigos", c);
@@ -80,6 +81,14 @@ export async function cambiarNombre(nombre) {
   if (!n) throw new Error("Nombre vacío");
   const lote = writeBatch(db);
   lote.update(refConfig(), { [`nombres.${yo()}`]: n, ...firma() });
+  await lote.commit();
+}
+
+/** Solo el dueño (lo exigen las reglas): guarda el calendario elegido, o null para quitarlo. */
+export async function guardarCalendario(id) {
+  if (id !== null && !calendarIdValido(id)) throw new Error("Ese calendario no es válido.");
+  const lote = writeBatch(db);
+  lote.update(refConfig(), { calendarId: id, ...firma() });
   await lote.commit();
 }
 

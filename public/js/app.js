@@ -17,7 +17,7 @@ const S = {
   user: null, config: null, vista: "hoy", filtroTareas: "pendientes",
   pendientes: [], hechas: [], invitaciones: [], eventos: [], eventosEn: 0, cargandoEventos: false, errorEventos: "",
   bloqueado: false, enApp: false, ocultoDesde: 0, desuscribir: [], ofrecerBloqueo: false,
-  invCodigo: null, union: null
+  invCodigo: null, union: null, calendarios: []
 };
 
 const correo = u => String(u).trim().toLowerCase().replace(/[^a-z0-9._-]/g, "") + DOMINIO_USUARIO;
@@ -75,7 +75,7 @@ function pintarTema() {
 }
 function cambiarTema(claro) {
   document.documentElement.classList.toggle("claro", claro);
-  try { localStorage.setItem("hogar.tema", claro ? "claro" : "oscuro"); } catch { /* sin almacenamiento */ }
+  try { localStorage.setItem("hogar:tema", claro ? "claro" : "oscuro"); } catch { /* sin almacenamiento */ }
   pintarTema();
 }
 
@@ -138,13 +138,13 @@ $("fUnirse").addEventListener("submit", async e => {
   }
 });
 
-function olvidarInvitacion() { S.invCodigo = null; try { sessionStorage.removeItem("hogar.inv"); } catch { /* sin almacenamiento */ } }
+function olvidarInvitacion() { S.invCodigo = null; try { sessionStorage.removeItem("hogar:inv"); } catch { /* sin almacenamiento */ } }
 
 // ---------- Sesión ----------
 function limpiarSesion() {
   S.desuscribir.forEach(f => { try { f(); } catch { /* ya cerrada */ } });
   S.desuscribir = [];
-  Object.assign(S, { config: null, pendientes: [], hechas: [], invitaciones: [], eventos: [], eventosEn: 0, errorEventos: "", enApp: false, bloqueado: false });
+  Object.assign(S, { config: null, pendientes: [], hechas: [], invitaciones: [], eventos: [], eventosEn: 0, errorEventos: "", enApp: false, bloqueado: false, calendarios: [] });
   G.olvidar();
   cerrarHoja();
   vaciar($("contenido"));
@@ -185,14 +185,23 @@ function mostrarErrorCarga(texto) {
     h("button", { class: "link", text: "Cerrar sesión", onclick: () => cerrarSesion() }));
 }
 
+// El calendario Familia vive en hogar/config.calendarId (lo elige el dueño en Ajustes).
+function aplicarCalendario(c) {
+  if (G.usarCalendario(c?.calendarId || "")) {
+    S.eventos = []; S.eventosEn = 0; S.errorEventos = "";
+    if (G.estado().conectado && G.estado().calendario) cargarEventos();
+  }
+}
+
 async function iniciarApp(config) {
   S.config = config;
+  aplicarCalendario(config);
   S.enApp = true;
   const err = e => {
     if (e?.code === "permission-denied") { limpiarSesion(); S.enApp = false; mostrarSinHogar("Ya no sos parte de este hogar."); }
     else aviso("Se perdió la conexión en tiempo real. Reintentando…");
   };
-  S.desuscribir.push(H.escucharConfig(c => { if (!c) return; S.config = c; render(); }, err));
+  S.desuscribir.push(H.escucharConfig(c => { if (!c) return; S.config = c; aplicarCalendario(c); render(); }, err));
   S.desuscribir.push(T.escucharTareas(l => { S.pendientes = l; render(); }, l => { S.hechas = l; render(); }, err));
   S.desuscribir.push(T.escucharInvitaciones(l => { S.invitaciones = l; render(); }, err));
   S.desuscribir.push(G.alCambiarEstado(() => render()));
@@ -241,7 +250,7 @@ const TITULOS = { hoy: "Hoy", tareas: "Tareas", calendario: "Calendario", invita
 function irA(vista) {
   S.vista = vista;
   document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.vista === vista));
-  if ((vista === "calendario" || vista === "hoy") && G.estado().conectado && Date.now() - S.eventosEn > 5 * 60e3) cargarEventos();
+  if ((vista === "calendario" || vista === "hoy") && G.estado().conectado && G.estado().calendario && Date.now() - S.eventosEn > 5 * 60e3) cargarEventos();
   render();
   window.scrollTo(0, 0);
 }
@@ -274,7 +283,8 @@ function registro(item) {
 
 function bannerGoogle({ compacto = false } = {}) {
   const e = G.estado();
-  if (!e.configurado) return compacto ? null : h("div", { class: "banner" }, h("p", { text: "Calendario sin configurar: falta el ID de cliente de Google (LEEME, paso 11)." }));
+  if (!e.configurado) return compacto ? null : h("div", { class: "banner" }, h("p", { text: "Calendario sin configurar: falta el ID de cliente de Google (LEEME, paso 10)." }));
+  if (!e.calendario) return bannerSinCalendario();
   if (e.conectado && !e.pendientes.length) return null;
   const caja = h("div", { class: `banner ${e.pendientes.length ? "alerta" : ""}` });
   if (e.pendientes.length) {
@@ -285,17 +295,23 @@ function bannerGoogle({ compacto = false } = {}) {
   caja.append(h("button", { class: "prin grande", text: e.huboConexion || e.pendientes.length ? "Reconectar con Google" : "Conectar con Google", onclick: conectarGoogle }));
   return caja;
 }
+function bannerSinCalendario() {
+  const soyDuenio = yo() === S.config?.duenio;
+  return h("div", { class: "banner alerta" },
+    h("p", { text: soyDuenio ? "Falta elegir el calendario Familia. Hacelo en Ajustes → Google Calendar." : "Falta que el dueño elija el calendario Familia en Ajustes." }),
+    soyDuenio ? h("button", { class: "prin grande", text: "Ir a Ajustes", onclick: () => irA("ajustes") }) : null);
+}
 async function conectarGoogle() {
   try {
     const habiaPendientes = G.estado().pendientes.length;
-    await G.conectar();
+    await G.conectar({ lista: yo() === S.config?.duenio });
     if (habiaPendientes) aviso(G.estado().pendientes.length ? "Algunos cambios no se pudieron guardar." : "Listo: se guardó lo que estaba pendiente.");
     else aviso("Conectado con Google Calendar");
-    await cargarEventos();
+    if (G.estado().calendario) await cargarEventos(); else render();
   } catch (e) { aviso(e.message); }
 }
 async function cargarEventos() {
-  if (S.cargandoEventos) return;
+  if (S.cargandoEventos || !G.estado().calendario) return;
   S.cargandoEventos = true; S.errorEventos = "";
   try { S.eventos = await G.listarEventos(30); S.eventosEn = Date.now(); }
   catch (e) { if (e.code !== "reconectar") S.errorEventos = e.message; }
@@ -366,7 +382,7 @@ function vistaHoy() {
   const secEv = seccion("Eventos de hoy y mañana");
   if (!G.estado().configurado) secEv.append(vacio("El calendario Familia todavía no está configurado."));
   if (ban) secEv.append(ban);
-  if (G.estado().conectado || S.eventos.length) {
+  if (G.estado().calendario && (G.estado().conectado || S.eventos.length)) {
     if (S.cargandoEventos && !S.eventos.length) secEv.append(vacio("Cargando eventos…"));
     else if (!evs.length) secEv.append(vacio("Sin eventos hoy ni mañana."));
     else {
@@ -463,8 +479,9 @@ function vistaCalendario() {
   const e = G.estado();
   frag.append(h("div", { class: "barra-acciones" },
     h("p", { class: "nota", text: "Calendario Familia · próximos 30 días" }),
-    h("button", { text: "Actualizar", disabled: !e.conectado, onclick: () => cargarEventos() }),
-    h("button", { class: "prin", text: "+ Evento", disabled: !e.configurado, onclick: () => formEvento(null) })));
+    h("button", { text: "Actualizar", disabled: !e.conectado || !e.calendario, onclick: () => cargarEventos() }),
+    h("button", { class: "prin", text: "+ Evento", disabled: !e.configurado || !e.calendario, onclick: () => formEvento(null) })));
+  if (!e.calendario) return frag;
   if (S.errorEventos) frag.append(h("p", { class: "error", text: S.errorEventos }));
   if (!e.conectado && !S.eventos.length) return frag;
   if (S.cargandoEventos && !S.eventos.length) { frag.append(vacio("Cargando eventos…")); return frag; }
@@ -693,10 +710,23 @@ function vistaAjustes() {
   // Google
   const e = G.estado();
   const gs = seccion("Google Calendar (Familia)");
-  gs.append(h("p", { class: "nota", text: !e.configurado ? "Sin configurar (LEEME, paso 11)." : e.conectado ? "Conectado en esta sesión. La conexión dura cerca de una hora." : "No conectado." }));
-  if (e.configurado) gs.append(e.conectado
-    ? h("button", { text: "Desconectar Google", onclick: () => { G.desconectar(); S.eventos = []; render(); } })
-    : h("button", { class: "prin", text: e.huboConexion ? "Reconectar con Google" : "Conectar con Google", onclick: conectarGoogle }));
+  gs.append(h("p", { class: "nota", text: !e.configurado ? "Sin configurar (LEEME, paso 10)." : e.conectado ? "Conectado en esta sesión. La conexión dura cerca de una hora." : "No conectado." }));
+  if (e.configurado) {
+    const elegido = c.calendarId ? (S.calendarios.find(x => x.id === c.calendarId)?.nombre || "Calendario elegido") : null;
+    gs.append(h("p", { class: "linea" }, "Calendario: ", h("b", { text: elegido || "sin elegir" })));
+    if (soyDuenio) {
+      gs.append(h("p", { class: "nota", text: "Solo vos (dueño) elegís el calendario. Se guarda en el hogar, no en el código, y lo ven solo los integrantes." }));
+      gs.append(h("div", { class: "fila-botones" },
+        h("button", { class: c.calendarId ? "" : "prin", text: c.calendarId ? "Cambiar calendario" : "Elegir calendario", onclick: elegirCalendario }),
+        c.calendarId ? h("button", { class: "peligro", text: "Quitar", onclick: async () => {
+          if (!(await confirmar("¿Quitar el calendario elegido? La app dejará de mostrar y guardar eventos hasta que elijas otro.", { si: "Quitar", peligro: true }))) return;
+          try { await H.guardarCalendario(null); aviso("Calendario quitado"); } catch (er) { aviso(msg(er)); }
+        } }) : null));
+    } else if (!c.calendarId) gs.append(h("p", { class: "nota", text: "El dueño tiene que elegir el calendario en sus Ajustes." }));
+    gs.append(e.conectado
+      ? h("button", { text: "Desconectar Google", onclick: () => { G.desconectar(); S.eventos = []; render(); } })
+      : h("button", { class: "prin", text: e.huboConexion ? "Reconectar con Google" : "Conectar con Google", onclick: conectarGoogle }));
+  }
   frag.append(gs);
 
   // Instalar
@@ -719,6 +749,30 @@ function vistaAjustes() {
     h("button", { class: "peligro grande", text: "Cerrar sesión", onclick: () => cerrarSesion() })));
   frag.append(h("p", { class: "version", text: `Hogar ${VERSION}` }));
   return frag;
+}
+
+// El dueño elige el calendario Familia entre los suyos (calendarList, permiso de solo lectura).
+async function elegirCalendario() {
+  try {
+    if (!G.estado().conectado || !G.estado().listaPermitida) await G.conectar({ lista: true }); // directo desde el toque
+    if (!G.estado().listaPermitida) { aviso("Para elegir, marcá el permiso «ver tu lista de calendarios» en la ventana de Google."); return; }
+    S.calendarios = await G.listarCalendarios();
+  } catch (e) { aviso(e.message || msg(e)); return; }
+  if (!S.calendarios.length) { aviso("Tu cuenta de Google no tiene calendarios donde puedas escribir."); return; }
+  const actual = S.config.calendarId;
+  const lista = h("div", { class: "lista" }, S.calendarios.map(cal => h("button", {
+    type: "button", class: `fila-cal${cal.id === actual ? " on" : ""}`,
+    onclick: async () => {
+      try { await H.guardarCalendario(cal.id); cerrarHoja(); aviso(`Calendario elegido: ${cal.nombre}`); }
+      catch (er) { aviso(msg(er)); }
+    } },
+    h("span", { class: "punto", style: { background: /^#[0-9a-fA-F]{3,8}$/.test(cal.color || "") ? cal.color : "transparent" } }),
+    h("span", { text: cal.nombre + (cal.principal ? " (principal)" : "") }),
+    cal.id === actual ? h("b", { text: " ✓" }) : null)));
+  abrirHoja("Elegí el calendario Familia",
+    h("p", { class: "nota", text: "Aparecen los calendarios donde tu cuenta puede escribir. La otra persona necesita permiso para hacer cambios en el que elijas." }),
+    lista);
+  render();
 }
 
 // ---------- Dictado / escritura ----------
@@ -772,13 +826,15 @@ function tarjetaConfirmacion(r, textoOriginal) {
     const ev = tipo.valor() === "evento";
     soloEvento.forEach(n => { n.hidden = !ev; });
     const g = G.estado();
-    conexion.textContent = ev && !g.conectado ? (g.configurado ? "Al confirmar te pediremos conectar Google; el evento no se pierde." : "El calendario no está configurado todavía (LEEME, paso 11).") : "";
+    conexion.textContent = ev && !g.calendario && g.configurado ? "Falta elegir el calendario Familia en Ajustes; mientras tanto guardalo como tarea." :
+      ev && !g.conectado ? (g.configurado ? "Al confirmar te pediremos conectar Google; el evento no se pierde." : "El calendario no está configurado todavía (LEEME, paso 10).") : "";
   };
   const confirmarGuardar = async e => {
     e.preventDefault();
     const ev = tipo.valor() === "evento";
     if (ev && !todo.checked && !hora.value) { aviso("Falta la hora del evento."); return; }
-    if (ev && !G.estado().configurado) { aviso("Primero hay que configurar Google Calendar (LEEME, paso 11)."); return; }
+    if (ev && !G.estado().configurado) { aviso("Primero hay que configurar Google Calendar (LEEME, paso 10)."); return; }
+    if (ev && !G.estado().calendario) { aviso("Falta elegir el calendario Familia en Ajustes."); return; }
     if (!ev) {
       try { await T.crearTarea({ titulo: titulo.value, fecha: fecha.value, responsable: resp.valor(), repeticion: rep.value, rota: r.rota && resp.valor() !== "ambos" }); cerrarHoja(); aviso("Tarea guardada"); }
       catch (er) { aviso(msg(er)); }
@@ -804,8 +860,8 @@ function tarjetaConfirmacion(r, textoOriginal) {
 (function inicio() {
   try {
     const q = new URLSearchParams(location.search).get("inv");
-    if (q) { S.invCodigo = q.replace(/[^A-Za-z0-9_-]/g, ""); sessionStorage.setItem("hogar.inv", S.invCodigo); history.replaceState(null, "", location.pathname); }
-    else S.invCodigo = sessionStorage.getItem("hogar.inv");
+    if (q) { S.invCodigo = q.replace(/[^A-Za-z0-9_-]/g, ""); sessionStorage.setItem("hogar:inv", S.invCodigo); history.replaceState(null, "", location.pathname); }
+    else S.invCodigo = sessionStorage.getItem("hogar:inv");
   } catch { /* sin almacenamiento */ }
   pintarTema();
   alCambiarInstalable(() => { if (S.vista === "ajustes") render(); });

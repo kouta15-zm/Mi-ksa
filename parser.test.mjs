@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { parsear } from "./public/js/parser.js";
 
 const AHORA = { y: 2027, m: 1, d: 6, hh: 10, mm: 0 };
-const p = (frase, extra = {}) => parsear(frase, { ahora: AHORA, yo: "Dany", otro: "Ana", ...extra });
+const p = (frase, extra = {}) => parsear(frase, { ahora: AHORA, yo: "Leo", otro: "Ana", ...extra });
 
 const casos = [
   ["el viernes a las 8 cena con mis papás", { tipo: "evento", titulo: "Cena con mis papás", fecha: "2027-01-08", hora: "20:00", responsable: "ambos" }],
@@ -37,7 +37,7 @@ const casos = [
   ["el viernes de la próxima semana a las 9 de la mañana médico", { fecha: "2027-01-15", hora: "09:00", titulo: "Médico" }],
   ["el 18 pagar la luz", { tipo: "tarea", fecha: "2027-01-18", titulo: "Pagar la luz" }],
   ["el 4 cambiar el balde de gas", { fecha: "2027-02-04", titulo: "Cambiar el balde de gas" }],
-  ["recuérdame mañana a la una almorzar con Dany", { fecha: "2027-01-07", hora: "13:00" }],
+  ["recuérdame mañana a la una almorzar con Leo", { fecha: "2027-01-07", hora: "13:00" }],
 ];
 
 for (const [frase, esperado] of casos) {
@@ -48,7 +48,7 @@ for (const [frase, esperado] of casos) {
 }
 
 test("sin fecha y la hora ya pasó: queda para mañana", () => {
-  const r = parsear("a las 8 llamar al gásfiter", { ahora: { ...AHORA, hh: 22, mm: 0 }, yo: "Dany", otro: "Ana" });
+  const r = parsear("a las 8 llamar al gásfiter", { ahora: { ...AHORA, hh: 22, mm: 0 }, yo: "Leo", otro: "Ana" });
   assert.equal(r.fecha, "2027-01-07"); assert.equal(r.hora, "08:00");
 });
 
@@ -58,9 +58,9 @@ test("fecha imposible avisa en vez de inventar", () => {
   assert.ok(r.avisos.length > 0);
 });
 
-test("quien habla es Ana: 'para Dany' es el otro y 'me toca' es ella", () => {
-  assert.equal(parsear("para Dany comprar pan", { ahora: AHORA, yo: "Ana", otro: "Dany" }).responsable, "otro");
-  assert.equal(parsear("me toca cocinar", { ahora: AHORA, yo: "Ana", otro: "Dany" }).responsable, "yo");
+test("quien habla es Ana: 'para Leo' es el otro y 'me toca' es ella", () => {
+  assert.equal(parsear("para Leo comprar pan", { ahora: AHORA, yo: "Ana", otro: "Leo" }).responsable, "otro");
+  assert.equal(parsear("me toca cocinar", { ahora: AHORA, yo: "Ana", otro: "Leo" }).responsable, "yo");
 });
 
 test("'para el viernes' no se confunde con 'para él'", () => {
