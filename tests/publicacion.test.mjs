@@ -65,13 +65,15 @@ test("repo público: sin datos personales ni IDs de calendario", () => {
     /[A-Za-z0-9._%+-]+@(gmail|hotmail|outlook|yahoo|icloud|live)\.[a-z.]+/i,
     /[a-z0-9]{20,}@group\.calendar\.google\.com/i,
     /\b\d{1,2}\.\d{3}\.\d{3}-[\dkK]\b/,              // RUT chileno
-    /\+?56\s?9\s?\d{4}\s?\d{4}/,                      // teléfono móvil chileno
-    /\d{6,}-[a-z0-9]{20,}\.apps\.googleusercontent\.com/ // ID de cliente real (debe pegarlo el dueño)
+    /\+?56\s?9\s?\d{4}\s?\d{4}/                       // teléfono móvil chileno
   ];
+  // El ID de cliente OAuth es público por diseño: solo puede estar en config.js.
   const revisar = archivos(RAIZ).filter(f => !/\.(png|jpg|ico)$/.test(f) && !f.includes(`${join("tests", "publicacion.test.mjs")}`));
   for (const f of revisar) {
     const s = readFileSync(f, "utf8");
     for (const p of PATRONES) assert.doesNotMatch(s, p, `${f} contiene algo personal (${p})`);
   }
+  const idCliente = /\d{6,}-[a-z0-9]{20,}\.apps\.googleusercontent\.com/;
+  for (const f of revisar.filter(f => !f.endsWith(join("public", "js", "config.js")))) assert.doesNotMatch(readFileSync(f, "utf8"), idCliente, `${f} no debe tener el ID de cliente`);
   assert.match(leer("public/js/config.js"), /^(?!.*CALENDAR_ID)/s);
 });
