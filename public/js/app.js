@@ -175,8 +175,12 @@ async function entrarHogar() {
   pantalla("s-carga");
   let config;
   try {
-    config = await H.asegurarConfig(capital(usuarioDe(S.user)));
+    config = await Promise.race([
+      H.asegurarConfig(capital(usuarioDe(S.user))),
+      new Promise((_, no) => setTimeout(() => no(Object.assign(new Error("sin respuesta"), { code: "tiempo" })), 15000))
+    ]);
   } catch (e) {
+    if (e.code === "tiempo") { mostrarSinHogar("La base de datos no responde (¿Firestore creado?). Tu código está abajo; podés reintentar más tarde."); return; }
     if (e.code !== "permission-denied") { mostrarErrorCarga(msg(e)); return; }
     if (S.union) {
       const u = S.union; S.union = null;
