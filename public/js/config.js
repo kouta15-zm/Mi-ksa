@@ -29,7 +29,7 @@ export const HORAS_CODIGO = 48;
 // por diseño. Mientras diga PEGAR_AQUI, la app muestra "Calendario sin configurar".
 // El ID del calendario Familia NO va aquí (el repo es público): el dueño lo elige en
 // Ajustes → Google Calendar y se guarda en Firestore (hogar/config.calendarId).
-export const GOOGLE_CLIENT_ID = "PEGAR_AQUI_TU_CLIENT_ID.apps.googleusercontent.com";
+export const GOOGLE_CLIENT_ID = "994687213247-tqbdpkmhf4kjocg3elpitucn5uv3at0u.apps.googleusercontent.com";
 
 // Color propio para eventos de congregación (colorId de Google Calendar; "10" = verde albahaca).
 export const COLOR_CONGRE = "10";
@@ -39,4 +39,4 @@ export const MINUTOS_BLOQUEO = 2;
 
 export const ZONA = "America/Santiago";
 // Al publicar cambios subí VERSION aquí y en sw.js (deben coincidir; lo revisa node --test).
-export const VERSION = "1.2.0";
+export const VERSION = "1.2.1";

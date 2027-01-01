@@ -4,7 +4,7 @@
 // Alcance: solo su carpeta (en GitHub Pages, /public/). El origen mi-ksa.github.io lo
 // comparte otra app: este SW no toca rutas fuera de su carpeta ni cachés que no empiecen con "hogar:".
 // Al publicar cambios subí la versión (igual a VERSION de js/config.js) para que aparezca "Hay una versión nueva".
-const VERSION = "hogar:sw-1.2.0";
+const VERSION = "hogar:sw-1.2.1";
 const ARCHIVOS = [
   "./",
   "./index.html",
