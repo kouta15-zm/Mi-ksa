@@ -1,7 +1,7 @@
 rules_version = '2';
 
 // Reglas de Firestore del proyecto Firebase PROPIO del hogar.
-// Antes de publicar: reemplazá PEGAR_UID_DEL_DUENIO por el UID del dueño (el mismo de config.js).
+// UID del dueño ya configurado (el mismo de config.js).
 //
 // Modelo:
 //   hogar/config                    -> dueño, miembro (máximo uno), código vigente, nombres,
@@ -14,7 +14,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function duenio() { return 'PEGAR_UID_DEL_DUENIO'; }
+    function duenio() { return 'Q18hxbJH57Nnh61Lpek3qFMBz3H2'; }
     function conectado() { return request.auth != null; }
     function uid() { return request.auth.uid; }
     function rutaConfig() { return /databases/$(database)/documents/hogar/config; }

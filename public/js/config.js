@@ -20,7 +20,7 @@ export const DOMINIO_USUARIO = "@hogar.app";
 // UID del dueño del hogar. Se obtiene después de crear su cuenta: la app lo muestra
 // en la pantalla "Sin hogar" con botón Copiar. Debe ser IGUAL al de duenio() en firestore.rules.
 // El otro integrante NO va aquí: crea su cuenta y entra con un código de invitación (Ajustes).
-export const DUENIO_UID = "PEGAR_UID_DEL_DUENIO";
+export const DUENIO_UID = "Q18hxbJH57Nnh61Lpek3qFMBz3H2";
 
 // Validez de un código para unirse al hogar (debe coincidir con firestore.rules).
 export const HORAS_CODIGO = 48;
@@ -39,4 +39,4 @@ export const MINUTOS_BLOQUEO = 2;
 
 export const ZONA = "America/Santiago";
 // Al publicar cambios subí VERSION aquí y en sw.js (deben coincidir; lo revisa node --test).
-export const VERSION = "1.1.2";
+export const VERSION = "1.2.0";
