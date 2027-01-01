@@ -83,7 +83,10 @@ function cambiarTema(claro) {
 function mostrarLogin(error = "") {
   pantalla("s-login");
   $("le").textContent = error || (firebaseConfigurado ? "" : "Falta pegar la configuración de Firebase en config.js (LEEME, paso 2).");
-  $("irRegistro").hidden = !S.invCodigo;
+  // Configuración inicial: mientras no haya UID de dueño, se permite crear la cuenta del dueño.
+  const modoDuenio = !S.invCodigo && !H.duenioConfigurado;
+  $("irRegistro").hidden = !S.invCodigo && !modoDuenio;
+  $("irRegistro").textContent = modoDuenio ? "Configuración inicial: crear la cuenta del dueño" : "Crear mi cuenta con la invitación";
   $("lInv").hidden = !S.invCodigo;
 }
 $("fLogin").addEventListener("submit", async e => {
@@ -94,19 +97,25 @@ $("fLogin").addEventListener("submit", async e => {
   catch (er) { $("le").textContent = msg(er); }
   finally { $("lb").disabled = false; }
 });
-$("irRegistro").addEventListener("click", () => { pantalla("s-registro"); $("re").textContent = ""; });
+$("irRegistro").addEventListener("click", () => {
+  const modoDuenio = !S.invCodigo && !H.duenioConfigurado;
+  document.querySelector("#fRegistro h1").textContent = modoDuenio ? "Cuenta del dueño" : "Te invitaron";
+  document.querySelector("#fRegistro p").textContent = modoDuenio ? "Configuración inicial: creá tu usuario. Después pasá tu UID para activar el hogar." : "Creá tu usuario para unirte al hogar.";
+  $("rb").textContent = modoDuenio ? "Crear cuenta" : "Crear cuenta y unirme";
+  pantalla("s-registro"); $("re").textContent = "";
+});
 $("irLogin").addEventListener("click", () => mostrarLogin());
 
 // Registro SOLO con invitación (?inv=CODIGO). No hay registro público.
 $("fRegistro").addEventListener("submit", async e => {
   e.preventDefault();
   const n = $("rn").value.trim(), u = $("ru").value.trim(), p1 = $("rp").value, p2 = $("rp2").value;
-  if (!S.invCodigo) { $("re").textContent = "Necesitás un enlace de invitación."; return; }
+  if (!S.invCodigo && H.duenioConfigurado) { $("re").textContent = "Necesitás un enlace de invitación."; return; }
   if (!/^[A-Za-z0-9._-]{3,30}$/.test(u)) { $("re").textContent = "Usuario: 3 a 30 letras o números, sin espacios."; return; }
   if (p1.length < 6) { $("re").textContent = "La contraseña debe tener al menos 6 caracteres."; return; }
   if (p1 !== p2) { $("re").textContent = "Las contraseñas no coinciden."; return; }
   $("re").textContent = "Creando tu cuenta…"; $("rb").disabled = true;
-  S.union = { codigo: S.invCodigo, nombre: n };
+  S.union = S.invCodigo ? { codigo: S.invCodigo, nombre: n } : null;
   try { await createUserWithEmailAndPassword(auth, correo(u), p1); $("rp").value = $("rp2").value = ""; }
   catch (er) { S.union = null; $("re").textContent = msg(er); }
   finally { $("rb").disabled = false; }

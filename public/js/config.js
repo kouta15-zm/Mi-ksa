@@ -39,4 +39,4 @@ export const MINUTOS_BLOQUEO = 2;
 
 export const ZONA = "America/Santiago";
 // Al publicar cambios subí VERSION aquí y en sw.js (deben coincidir; lo revisa node --test).
-export const VERSION = "1.1.0";
+export const VERSION = "1.1.1";
