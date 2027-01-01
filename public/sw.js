@@ -1,7 +1,7 @@
 // Service worker de Hogar: guarda SOLO los archivos propios de la app.
 // Nunca guarda respuestas de Firebase, Firestore, Google (googleapis, gsi, accounts) ni tokens:
 // cualquier petición que no sea un archivo de esta lista pasa directo a la red sin tocarla.
-// Alcance: solo su carpeta (en GitHub Pages, /Mi-ksa/public/). El origen kouta15-zm.github.io lo
+// Alcance: solo su carpeta (en GitHub Pages, /public/). El origen mi-ksa.github.io lo
 // comparte otra app: este SW no toca rutas fuera de su carpeta ni cachés que no empiecen con "hogar:".
 // Al publicar cambios subí la versión (igual a VERSION de js/config.js) para que aparezca "Hay una versión nueva".
 const VERSION = "hogar:sw-1.1.0";

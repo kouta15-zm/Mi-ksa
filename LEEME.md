@@ -2,7 +2,7 @@
 
 App web privada (PWA) para dos personas: **tareas, invitaciones, pantalla Hoy y el calendario Google "Familia"**, con dictado por voz en español de Chile, sesión que no se cierra sola, instalación como app y bloqueo con huella. Todavía **no** incluye finanzas ni los extras (vienen en las entregas 2 y 3, después de que apruebes esta).
 
-- Publicación: **GitHub Pages** (ya activo) desde la rama `main`, carpeta raíz: **https://kouta15-zm.github.io/Mi-ksa/** (redirige a `/Mi-ksa/public/`). Los datos van en un proyecto Firebase **nuevo y separado** (plan Spark, gratis), que no se comparte con la app de videos.
+- Publicación: **GitHub Pages** (ya activo) desde la rama `main`, carpeta raíz: **https://mi-ksa.github.io/** (redirige a `/public/`). Los datos van en un proyecto Firebase **nuevo y separado** (plan Spark, gratis), que no se comparte con la app de videos.
 - Integrantes: el **dueño** y **como máximo una persona más**, que entra con un **código de invitación** que generás en Ajustes (sirve una vez, vence en 48 h, se puede anular). No hay registro público.
 - Las **reglas de Firestore** son la defensa real: cualquier cuenta que no sea el dueño o el miembro actual recibe "permiso denegado".
 
@@ -10,7 +10,7 @@ App web privada (PWA) para dos personas: **tareas, invitaciones, pantalla Hoy y 
 
 | Archivo | Para qué |
 |---|---|
-| `index.html`, `.nojekyll` | Redirección de `/Mi-ksa/` a `/Mi-ksa/public/` y servir los archivos tal cual en GitHub Pages |
+| `index.html`, `.nojekyll` | Redirección de `/` a `/public/` y servir los archivos tal cual en GitHub Pages |
 | `public/index.html` | La app (pantallas, CSP por meta) |
 | `public/css/estilos.css` | Diseño: paleta de la app de videos, Nunito, oscuro por defecto |
 | `public/js/config.js` | **Lo único que editás**: configuración de Firebase, UID del dueño, ID de cliente de Google (el calendario se elige en Ajustes, no aquí) |
@@ -68,7 +68,7 @@ Usá Chrome en el celular. Si una consola se ve cortada, girá el teléfono o ac
 ### Paso 7 — Pegar las reglas y probarlas en el simulador
 1. Firestore Database → pestaña **Reglas** → borrá todo lo que haya.
 2. Pegá el contenido completo de `firestore.rules` (ya con tu UID) → **Publicar**.
-3. Entrá una vez a la app como dueño (https://kouta15-zm.github.io/Mi-ksa/) para que se cree `hogar/config`. Después, en Reglas → **Simulador** (Rules Playground):
+3. Entrá una vez a la app como dueño (https://mi-ksa.github.io/) para que se cree `hogar/config`. Después, en Reglas → **Simulador** (Rules Playground):
    - Tipo `get`, ubicación `/hogar/config`, **Autenticado** activado, UID = tu UID → debe decir **Permitido**.
    - Mismo caso con UID `tercera-cuenta` → **Denegado**.
    - Mismo caso con **Autenticado** desactivado → **Denegado**.
@@ -78,13 +78,13 @@ Usá Chrome en el celular. Si una consola se ve cortada, girá el teléfono o ac
    - Nota: el simulador no prueba escrituras en lote, así que "unirse con código" se prueba con la app (ver pruebas) y con las pruebas automáticas del emulador, que ya pasan.
 
 ### Paso 8 — Repo y publicación en GitHub Pages (ya activo)
-1. El código está en **kouta15-zm/Mi-ksa**, que es **público**: todo lo que se sube se ve. Nunca subas correos, nombres, IDs de calendario, direcciones, claves privadas ni cuentas de servicio (el `.gitignore` bloquea estas últimas).
+1. El código está en **mi-ksa/mi-ksa.github.io**, que es **público**: todo lo que se sube se ve. Nunca subas correos, nombres, IDs de calendario, direcciones, claves privadas ni cuentas de servicio (el `.gitignore` bloquea estas últimas).
 2. GitHub Pages ya está activo: **Settings → Pages → Deploy from a branch → `main` / (root)**. Cada commit a `main` se publica solo en 1–2 minutos (pestaña **Actions → pages build and deployment**). No hace falta ninguna cuenta de servicio ni secreto.
-3. La app queda en **https://kouta15-zm.github.io/Mi-ksa/** (redirige a `https://kouta15-zm.github.io/Mi-ksa/public/`, que es la dirección que conviene instalar).
+3. La app queda en **https://mi-ksa.github.io/** (redirige a `https://mi-ksa.github.io/`, que es la dirección que conviene instalar).
 4. Cuando cambies archivos de la app, subí `VERSION` en `public/js/config.js` **y** en `public/sw.js` (deben coincidir; las pruebas lo revisan). Así los teléfonos muestran **"Hay una versión nueva" → Actualizar**.
 
 ### Paso 9 — Dominio autorizado en Authentication
-Firebase → Authentication → **Configuración → Dominios autorizados → Agregar dominio** → `kouta15-zm.github.io` → Agregar. (Los de `firebaseapp.com` que agrega Firebase pueden quedarse.) Decidí el dominio definitivo **antes** de activar la huella: si cambia, hay que volver a activarla.
+Firebase → Authentication → **Configuración → Dominios autorizados → Agregar dominio** → `mi-ksa.github.io` → Agregar. (Los de `firebaseapp.com` que agrega Firebase pueden quedarse.) Decidí el dominio definitivo **antes** de activar la huella: si cambia, hay que volver a activarla.
 
 ### Paso 10 — Google Calendar (mismo proyecto)
 El proyecto Firebase también es un proyecto de Google Cloud, así que todo esto va en el mismo `hogar-…`.
@@ -97,7 +97,7 @@ El proyecto Firebase también es un proyecto de Google Cloud, así que todo esto
    - En **Acceso a los datos** (Data access) → Agregar permisos → marcá `.../auth/calendar.events` y `.../auth/calendar.calendarlist.readonly` (este último sirve para elegir el calendario en Ajustes; solo se le pide al dueño) → Guardar.
 3. ☰ **APIs y servicios → Credenciales → Crear credenciales → ID de cliente de OAuth**:
    - Tipo: **Aplicación web**. Nombre: `Hogar web`.
-   - **Orígenes de JavaScript autorizados**: `https://kouta15-zm.github.io` (solo el origen, sin `/Mi-ksa`).
+   - **Orígenes de JavaScript autorizados**: `https://mi-ksa.github.io` (solo el origen, sin `/Mi-ksa`).
    - URI de redireccionamiento: **dejar vacío**.
    - Crear → copiá el **ID de cliente** (termina en `.apps.googleusercontent.com`).
 4. En GitHub: `public/js/config.js` → reemplazá `PEGAR_AQUI_TU_CLIENT_ID.apps.googleusercontent.com` por ese ID → Commit (se publica solo). El ID de cliente es público por diseño.
@@ -163,7 +163,7 @@ El ID del calendario **no va en el código** (el repo es público): se guarda en
 10. **Nombres**: como el proyecto es nuevo, ya no hay perfil `usuarios/{uid}`; cada nombre se guarda en `hogar/config` (el dueño al crear el hogar, ella al unirse) y cada uno lo cambia en Ajustes.
 11. **Responsable** se guarda por cuenta: si quitás al miembro, sus tareas muestran "Ex integrante".
 12. **Repo público**: todo el código y la configuración web de Firebase y el ID de cliente de Google se ven. Es seguro porque la protección real está en las **reglas de Firestore** (y en que el calendario solo acepta las cuentas de prueba de OAuth), pero **nunca** subas datos: correos, nombres, IDs de calendario, direcciones, UIDs de otras personas ni claves. El ID del calendario se elige en Ajustes y vive en Firestore. Las pruebas (`node --test`) revisan que no se cuelen correos, RUT, teléfonos ni IDs de calendario.
-13. **Origen compartido**: `kouta15-zm.github.io` también lo usa tu otra app (app-telegram). Para no chocar, todo lo que Hogar guarda en el teléfono lleva prefijo propio (`hogar:tema`, `hogar:bloqueo:…`, sesión de Firebase como app `hogar`, caché del service worker `hogar:sw-…`) y el service worker solo controla `/Mi-ksa/public/`. Pero el navegador **no separa** dos apps del mismo origen: el código de una podría leer lo que guarda la otra (incluida la sesión de Firebase). Solo publiquen en ese origen código de ustedes. El bloqueo con huella queda registrado para `kouta15-zm.github.io`; si algún día cambia el dominio, hay que activarlo de nuevo.
+13. **Origen propio**: `mi-ksa.github.io` es solo de Hogar (organización mi-ksa), separado de la app de videos. Para no chocar, todo lo que Hogar guarda en el teléfono lleva prefijo propio (`hogar:tema`, `hogar:bloqueo:…`, sesión de Firebase como app `hogar`, caché del service worker `hogar:sw-…`) y el service worker solo controla `/Mi-ksa/public/`. Pero el navegador **no separa** dos apps del mismo origen: el código de una podría leer lo que guarda la otra (incluida la sesión de Firebase). Solo publiquen en ese origen código de ustedes. El bloqueo con huella queda registrado para `mi-ksa.github.io`; si algún día cambia el dominio, hay que activarlo de nuevo.
 14. `firebase.json` queda solo para las pruebas de reglas con el emulador. Las reglas se cambian pegándolas en la consola de Firebase (paso 7).
 
 ---

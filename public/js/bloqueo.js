@@ -1,7 +1,7 @@
 // Bloqueo biométrico local con WebAuthn (autenticador del propio teléfono).
 // La huella/rostro nunca sale del equipo. En localStorage de ESTE teléfono se guarda solo
 // el id de la credencial y la clave pública (ningún dato del hogar ni contraseña), con clave "hogar:bloqueo:<uid>".
-// rpId = location.hostname (en GitHub Pages: kouta15-zm.github.io). Si cambia el dominio, hay que activarlo de nuevo.
+// rpId = location.hostname (en GitHub Pages: mi-ksa.github.io). Si cambia el dominio, hay que activarlo de nuevo.
 import { verificarRegistro, verificarAsercion, b64url, desdeB64url, aleatorio } from "./webauthn.js";
 
 const CLAVE = uid => `hogar:bloqueo:${uid}`;

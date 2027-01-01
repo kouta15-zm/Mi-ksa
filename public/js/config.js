@@ -6,12 +6,12 @@
 // Proyecto Firebase PROPIO del hogar (plan Spark, separado de la app de videos).
 // Copiá estos valores desde Firebase → Configuración del proyecto → Tus apps → App web (LEEME.md, paso 2).
 export const firebaseConfig = {
-  apiKey: "PEGAR_AQUI",
-  authDomain: "PEGAR_AQUI.firebaseapp.com",
-  projectId: "PEGAR_AQUI",
-  storageBucket: "PEGAR_AQUI.firebasestorage.app",
-  messagingSenderId: "PEGAR_AQUI",
-  appId: "PEGAR_AQUI"
+  apiKey: "AIzaSyAoFB4-MLa72ozGDW6iPnCdhkwWU7lOoVw",
+  authDomain: "mi-ksa-hogar.firebaseapp.com",
+  projectId: "mi-ksa-hogar",
+  storageBucket: "mi-ksa-hogar.firebasestorage.app",
+  messagingSenderId: "994687213247",
+  appId: "1:994687213247:web:3050addf2c53bd28fdf00a"
 };
 
 // Ingreso con usuario: "leo" -> leo@hogar.app (no es un correo real, solo el formato de Firebase).
